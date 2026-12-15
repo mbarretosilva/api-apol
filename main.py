@@ -30,6 +30,17 @@ class AndamentosResponse(BaseModel):
     fonte_dados: str
     andamentos: List[Providencia]
 
+
+class UltimoAndamentoResponse(BaseModel):
+    numero_processo: str
+    fonte_dados: str
+    andamento: Optional[Providencia]
+
+
+class UltimoProcessoResponse(BaseModel):
+    numero_processo: Optional[str]
+
+
 @app.get("/api/v1/processos/{numero_processo}/andamentos", response_model=AndamentosResponse, summary="Obter últimos 3 andamentos")
 def get_ultimos_andamentos(numero_processo: str):
     """
@@ -56,6 +67,41 @@ def get_ultimos_andamentos(numero_processo: str):
             "andamentos": ultimos_3
         }
         
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/processos/{numero_processo}/andamento/ultimo", response_model=UltimoAndamentoResponse, summary="Obter último andamento")
+def get_ultimo_andamento(numero_processo: str):
+    """Retorna apenas o último andamento (mais recente) de um processo."""
+    try:
+        ultimo = apol_client.get_latest_providencia(numero_processo)
+        if not ultimo:
+            raise HTTPException(status_code=404, detail="Nenhum andamento encontrado")
+        return {
+            "numero_processo": numero_processo,
+            "fonte_dados": "MOCK" if apol_client.use_mock else "APOL_WEBSERVICE",
+            "andamento": ultimo
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/processos/ultimo", response_model=UltimoProcessoResponse, summary="Obter último número de processo")
+def get_ultimo_numero_processo():
+    """Retorna apenas o número do último processo disponível (mais recente)."""
+    try:
+        ultimo = apol_client.get_latest_providencia_global(max_days=30)
+        if not ultimo:
+            raise HTTPException(status_code=404, detail="Nenhum processo encontrado nos últimos 30 dias")
+
+        # Tentar extrair campos comuns que representam o número do processo
+        processo = ultimo.get('Processo') or ultimo.get('processo') or ultimo.get('NumeroProcesso') or ultimo.get('numeroProcesso') or ultimo.get('Numero') or ultimo.get('numero')
+        return {"numero_processo": processo}
+
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

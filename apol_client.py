@@ -14,6 +14,7 @@ if not USE_MOCK:
     except ImportError:
         logging.warning("Zeep is not installed. Will fallback to mock if called.")
 
+
 class ApolClient:
     def __init__(self):
         self.use_mock = USE_MOCK
